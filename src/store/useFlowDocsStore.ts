@@ -94,6 +94,7 @@ interface FlowDocsState {
   ) => void;
   addDocumentComment: (documentId: string, content: string, type?: "comment" | "approval" | "rejection" | "changes_requested") => void;
   rerunDocumentValidation: (documentId: string) => void;
+  assignDocumentReviewer: (documentId: string, reviewerId: string) => void;
 
   // Workflow actions
   createWorkflow: (input: {
@@ -561,6 +562,55 @@ export const useFlowDocsStore = create<FlowDocsState>()(
         });
 
         get().addToast("Validation completed", `Checks refreshed for ${target.name}.`, "success");
+      },
+
+      assignDocumentReviewer: (documentId, reviewerId) => {
+        const state = get();
+        const target = state.documents.find((d) => d.id === documentId);
+        const reviewer = state.teamMembers.find((m) => m.id === reviewerId);
+        if (!target || !reviewer || target.assignedReviewerId === reviewer.id) return;
+
+        const now = new Date().toISOString();
+        set((s) => ({
+          documents: s.documents.map((doc) =>
+            doc.id !== documentId
+              ? doc
+              : {
+                  ...doc,
+                  assignedReviewerId: reviewer.id,
+                  assignedReviewerName: reviewer.name,
+                  updatedAt: now,
+                }
+          ),
+          notifications: [
+            {
+              id: generateId("NTF"),
+              title: "Reviewer reassigned",
+              message: `${reviewer.name} is now assigned to review ${target.name}.`,
+              timestamp: now,
+              read: false,
+              severity: "info",
+              href: `/documents/${target.id}`,
+            },
+            ...s.notifications,
+          ],
+        }));
+
+        get().appendAuditLog({
+          eventType: "Reviewer Assigned",
+          documentId: target.id,
+          documentName: target.name,
+          workflowId: target.workflowId,
+          workflowName: target.workflowName,
+          description: `Reassigned primary reviewer on ${target.name} from ${target.assignedReviewerName} to ${reviewer.name}.`,
+          metadata: { Previous: target.assignedReviewerName, Assignee: reviewer.name },
+        });
+
+        get().addToast(
+          "Reviewer assigned",
+          `${reviewer.name} assigned to ${target.name}.`,
+          "success"
+        );
       },
 
       createWorkflow: (input) => {

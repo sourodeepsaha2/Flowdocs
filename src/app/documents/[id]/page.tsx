@@ -58,11 +58,13 @@ export default function DocumentDetailPage({
 }) {
   const { id } = use(params);
   const documents = useFlowDocsStore((s) => s.documents);
+  const teamMembers = useFlowDocsStore((s) => s.teamMembers);
   const auditLogs = useFlowDocsStore((s) => s.auditLogs);
   const preferences = useFlowDocsStore((s) => s.preferences);
   const updateDocumentStatus = useFlowDocsStore((s) => s.updateDocumentStatus);
   const addDocumentComment = useFlowDocsStore((s) => s.addDocumentComment);
   const rerunDocumentValidation = useFlowDocsStore((s) => s.rerunDocumentValidation);
+  const assignDocumentReviewer = useFlowDocsStore((s) => s.assignDocumentReviewer);
   const addToast = useFlowDocsStore((s) => s.addToast);
 
   const permissions = getPermissionsForRole(preferences.activeSimulatedRole);
@@ -607,14 +609,31 @@ export default function DocumentDetailPage({
 
               <div>
                 <dt className="text-xs text-[#64748B]">Assigned Reviewer</dt>
-                <dd className="mt-2 flex items-center gap-2.5">
-                  <UserAvatar name={doc.assignedReviewerName} size="sm" />
-                  <div>
-                    <p className="text-xs font-semibold text-[#0F172A]">
-                      {doc.assignedReviewerName}
-                    </p>
-                    <p className="text-[11px] text-[#64748B]">Designated Approver</p>
+                <dd className="mt-2 space-y-2">
+                  <div className="flex items-center gap-2.5">
+                    <UserAvatar name={doc.assignedReviewerName} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-[#0F172A]">
+                        {doc.assignedReviewerName}
+                      </p>
+                      <p className="text-[11px] text-[#64748B]">Designated Approver</p>
+                    </div>
                   </div>
+                  <select
+                    aria-label="Reassign document reviewer"
+                    disabled={!permissions.canApproveDocuments}
+                    value={doc.assignedReviewerId}
+                    onChange={(e) => assignDocumentReviewer(doc.id, e.target.value)}
+                    className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-medium text-[#334155] transition-colors hover:bg-white focus:border-[#2563EB] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {teamMembers
+                      .filter((m) => m.status === "Active" && m.role !== "Employee")
+                      .map((member) => (
+                        <option key={member.id} value={member.id}>
+                          Assign: {member.name} ({member.role})
+                        </option>
+                      ))}
+                  </select>
                 </dd>
               </div>
 
