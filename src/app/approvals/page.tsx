@@ -78,6 +78,7 @@ export default function ApprovalsPage() {
     doc: DocumentItem;
   } | null>(null);
   const [commentModalDoc, setCommentModalDoc] = useState<DocumentItem | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const reasonForm = useForm<ReasonFormValues>({
     resolver: zodResolver(reasonSchema),
@@ -124,6 +125,37 @@ export default function ApprovalsPage() {
       );
     });
   }, [documents, activeTab, search, priorityFilter, reviewerFilter]);
+
+  const urgentSlaCount = useMemo(
+    () =>
+      documents.filter((d) => {
+        if (d.status !== "Pending Approval") return false;
+        const due = getDueStatus(d.dueDate, d.status);
+        return due.label === "Overdue" || due.label === "Due Soon";
+      }).length,
+    [documents]
+  );
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkApprove = () => {
+    if (!permissions.canApproveDocuments) {
+      addToast(
+        "Approval restricted",
+        `Role "${preferences.activeSimulatedRole}" cannot approve documents.`,
+        "warning"
+      );
+      return;
+    }
+    selectedIds.forEach((id) =>
+      updateDocumentStatus(id, "Approved", { stageName: "Bulk Queue Approval" })
+    );
+    setSelectedIds([]);
+  };
 
   const handleApprove = (doc: DocumentItem) => {
     if (!permissions.canApproveDocuments) {
@@ -174,6 +206,11 @@ export default function ApprovalsPage() {
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-[#B45309]">
               <AlertCircle className="h-3.5 w-3.5" />
               Read-only ({preferences.activeSimulatedRole})
+            </span>
+          ) : urgentSlaCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-[#B45309]">
+              <CalendarClock className="h-3.5 w-3.5" />
+              {urgentSlaCount} approaching SLA deadline
             </span>
           ) : undefined
         }
@@ -290,6 +327,34 @@ export default function ApprovalsPage() {
           </div>
         </div>
 
+        {/* Bulk Approval Bar */}
+        {selectedIds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#BFDBFE] bg-[#EFF6FF] px-5 py-2.5">
+            <p className="text-xs font-semibold text-[#1D4ED8]">
+              {selectedIds.length} document{selectedIds.length === 1 ? "" : "s"} selected for batch
+              sign-off
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={!permissions.canApproveDocuments}
+                onClick={handleBulkApprove}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#16A34A] px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-45"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Approve All ({selectedIds.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="px-2 text-xs font-medium text-[#475569] hover:text-[#0F172A]"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Queue List */}
         {filteredQueue.length === 0 ? (
           <div className="p-6">
@@ -303,13 +368,28 @@ export default function ApprovalsPage() {
           <div className="divide-y divide-[#E2E8F0]">
             {filteredQueue.map((doc) => {
               const due = getDueStatus(doc.dueDate, doc.status);
+              const isSelected = selectedIds.includes(doc.id);
+              const canSelect = doc.status !== "Approved";
               return (
                 <div
                   key={doc.id}
-                  className="flex flex-col gap-4 p-5 transition-colors hover:bg-[#F8FAFC]/80 lg:flex-row lg:items-center lg:justify-between"
+                  className={cn(
+                    "flex flex-col gap-4 p-5 transition-colors lg:flex-row lg:items-center lg:justify-between",
+                    isSelected ? "bg-[#EFF6FF]/45" : "hover:bg-[#F8FAFC]/80"
+                  )}
                 >
                   {/* Left: Document & Context */}
-                  <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    {canSelect && (
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelect(doc.id)}
+                        aria-label={`Select ${doc.name} for batch approval`}
+                        className="mt-1 h-4 w-4 shrink-0 rounded border-[#CBD5E1] text-[#2563EB] focus:ring-[#2563EB]"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/documents/${doc.id}`}
@@ -354,6 +434,7 @@ export default function ApprovalsPage() {
                         Pipeline: <span className="font-medium text-[#334155]">{doc.workflowName}</span>
                       </span>
                     </div>
+                  </div>
                   </div>
 
                   {/* Right: Actions */}
