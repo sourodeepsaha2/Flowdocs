@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowRight,
   Bell,
   CheckCheck,
   ChevronRight,
@@ -35,6 +36,18 @@ const SEGMENT_LABELS: Record<string, string> = {
   help: "Help & Support",
 };
 
+const QUICK_ROUTES = [
+  { label: "Overview Dashboard", href: "/dashboard", keywords: "home kpi overview" },
+  { label: "Documents Repository", href: "/documents", keywords: "files pdf upload" },
+  { label: "Approvals Queue", href: "/approvals", keywords: "review signoff pending" },
+  { label: "Workflows Directory", href: "/workflows", keywords: "pipelines automation" },
+  { label: "Visual Workflow Builder", href: "/workflows/builder", keywords: "canvas nodes editor" },
+  { label: "Audit Logs", href: "/audit-logs", keywords: "compliance history timeline" },
+  { label: "Analytics Dashboard", href: "/analytics", keywords: "charts metrics sla" },
+  { label: "Team & Roles", href: "/team", keywords: "users permissions rbac" },
+  { label: "Preferences", href: "/settings", keywords: "config profile appearance" },
+];
+
 export function Topbar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -55,6 +68,7 @@ export function Topbar() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const searchRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
 
@@ -65,8 +79,23 @@ export function Topbar() {
       if (profileRef.current && !profileRef.current.contains(e.target as Node))
         setProfileOpen(false);
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        setSearchOpen(true);
+      } else if (e.key === "Escape") {
+        setSearchOpen(false);
+        setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    };
     document.addEventListener("mousedown", onOutside);
-    return () => document.removeEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -87,7 +116,9 @@ export function Topbar() {
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return { docs: [], wfs: [] };
+    if (!q) {
+      return { docs: [], wfs: [], pages: QUICK_ROUTES.slice(0, 5) };
+    }
     return {
       docs: documents
         .filter(
@@ -105,10 +136,16 @@ export function Topbar() {
             w.category.toLowerCase().includes(q)
         )
         .slice(0, 3),
+      pages: QUICK_ROUTES.filter(
+        (r) => r.label.toLowerCase().includes(q) || r.keywords.includes(q)
+      ).slice(0, 3),
     };
   }, [searchQuery, documents, workflows]);
 
-  const hasResults = searchResults.docs.length > 0 || searchResults.wfs.length > 0;
+  const hasResults =
+    searchResults.docs.length > 0 ||
+    searchResults.wfs.length > 0 ||
+    searchResults.pages.length > 0;
 
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#E2E8F0] bg-white/95 px-4 backdrop-blur sm:px-6">
@@ -159,6 +196,7 @@ export function Topbar() {
         <div ref={searchRef} className="relative hidden md:block">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
           <input
+            ref={searchInputRef}
             type="text"
             value={searchQuery}
             onFocus={() => setSearchOpen(true)}
@@ -166,15 +204,20 @@ export function Topbar() {
               setSearchQuery(e.target.value);
               setSearchOpen(true);
             }}
-            placeholder="Search documents, IDs, workflows..."
-            className="h-9 w-64 rounded-control border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:w-80 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
+            placeholder="Search documents, workflows..."
+            className="h-9 w-64 rounded-control border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-12 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:w-80 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
           />
+          {!searchQuery && (
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#64748B]">
+              ⌘K
+            </kbd>
+          )}
 
-          {searchOpen && searchQuery.trim() !== "" && (
+          {searchOpen && (
             <div className="absolute right-0 mt-2 w-96 rounded-card border border-[#E2E8F0] bg-white p-2 shadow-dropdown">
               {!hasResults ? (
                 <p className="px-3 py-6 text-center text-sm text-[#64748B]">
-                  No documents or workflows match &ldquo;{searchQuery}&rdquo;
+                  No documents, workflows, or pages match &ldquo;{searchQuery}&rdquo;
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -235,6 +278,29 @@ export function Topbar() {
                               {wf.category} · {wf.stages} stages · {wf.status}
                             </p>
                           </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {searchResults.pages.length > 0 && (
+                    <div>
+                      <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                        {searchQuery.trim() ? "Matching Pages" : "Quick Navigation"}
+                      </p>
+                      {searchResults.pages.map((page) => (
+                        <button
+                          key={page.href}
+                          type="button"
+                          onClick={() => {
+                            setSearchOpen(false);
+                            setSearchQuery("");
+                            router.push(page.href);
+                          }}
+                          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm text-[#334155] transition-colors hover:bg-[#F8FAFC] hover:text-[#2563EB]"
+                        >
+                          <span className="font-medium">{page.label}</span>
+                          <ArrowRight className="h-3.5 w-3.5 text-[#94A3B8]" />
                         </button>
                       ))}
                     </div>
