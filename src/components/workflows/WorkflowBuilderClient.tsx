@@ -23,8 +23,10 @@ import "@xyflow/react/dist/style.css";
 import {
   ArrowLeft,
   CheckCircle2,
+  Download,
   GitBranch,
   GripVertical,
+  LayoutGrid,
   Loader2,
   Play,
   Plus,
@@ -511,6 +513,102 @@ function WorkflowBuilderInner() {
 
   const activeWorkflowRecord = workflows.find((w) => w.id === activeWorkflowId);
 
+  const handleAutoLayout = useCallback(() => {
+    if (nodes.length === 0) return;
+    pushHistory();
+
+    const inDegree = new Map<string, number>();
+    nodes.forEach((n) => inDegree.set(n.id, 0));
+    edges.forEach((e) => inDegree.set(e.target, (inDegree.get(e.target) ?? 0) + 1));
+
+    const levelById = new Map<string, number>();
+    const queue = nodes
+      .filter((n) => (inDegree.get(n.id) ?? 0) === 0)
+      .map((n) => n.id);
+    if (queue.length === 0) queue.push(nodes[0].id);
+
+    queue.forEach((id) => levelById.set(id, 0));
+
+    let head = 0;
+    while (head < queue.length) {
+      const current = queue[head++];
+      const currLevel = levelById.get(current) ?? 0;
+      edges
+        .filter((e) => e.source === current)
+        .forEach((e) => {
+          const nextLevel = currLevel + 1;
+          if (!levelById.has(e.target) || (levelById.get(e.target) ?? 0) < nextLevel) {
+            levelById.set(e.target, nextLevel);
+            queue.push(e.target);
+          }
+        });
+    }
+
+    nodes.forEach((n) => {
+      if (!levelById.has(n.id)) levelById.set(n.id, 0);
+    });
+
+    const columns = new Map<number, string[]>();
+    nodes.forEach((n) => {
+      const lvl = levelById.get(n.id) ?? 0;
+      const list = columns.get(lvl) ?? [];
+      list.push(n.id);
+      columns.set(lvl, list);
+    });
+
+    const horizontalSpacing = 300;
+    const verticalSpacing = 195;
+
+    setNodes((prev) =>
+      prev.map((node) => {
+        const lvl = levelById.get(node.id) ?? 0;
+        const colNodes = columns.get(lvl) ?? [node.id];
+        const rowIndex = colNodes.indexOf(node.id);
+        const totalHeight = (colNodes.length - 1) * verticalSpacing;
+        const y = Math.round(180 - totalHeight / 2 + rowIndex * verticalSpacing);
+        const x = Math.round(40 + lvl * horizontalSpacing);
+        return { ...node, position: { x, y } };
+      })
+    );
+
+    setTimeout(() => fitView({ padding: 0.28, duration: 280 }), 40);
+    addToast("Auto-layout applied", "Aligned workflow stages cleanly left to right.", "info");
+  }, [nodes, edges, pushHistory, setNodes, fitView, addToast]);
+
+  const handleExportJson = useCallback(() => {
+    const payload = {
+      id: activeWorkflowId,
+      name: workflowName,
+      exportedAt: new Date().toISOString(),
+      nodes: nodes.map((n) => ({
+        id: n.id,
+        position: n.position,
+        data: { ...n.data, executionState: "idle" },
+      })),
+      edges: edges.map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        sourceHandle: e.sourceHandle ?? null,
+        label: e.label ?? null,
+      })),
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const slug = workflowName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    link.href = url;
+    link.download = `${slug || "flowdocs-workflow"}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    addToast("Workflow JSON exported", `Downloaded ${slug || "flowdocs-workflow"}.json`, "success");
+  }, [activeWorkflowId, workflowName, nodes, edges, addToast]);
+
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col bg-[#F8FAFC]">
       {/* Professional Top Toolbar */}
@@ -579,6 +677,26 @@ function WorkflowBuilderInner() {
               <Redo2 className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleAutoLayout}
+            title="Auto-arrange nodes cleanly"
+            className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#334155] transition-colors hover:bg-slate-50"
+          >
+            <LayoutGrid className="h-3.5 w-3.5 text-[#64748B]" />
+            Auto-Layout
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportJson}
+            title="Export workflow schema as JSON"
+            className="hidden xl:inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#334155] transition-colors hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5 text-[#64748B]" />
+            Export JSON
+          </button>
 
           <button
             type="button"
