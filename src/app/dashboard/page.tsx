@@ -150,9 +150,22 @@ export default function DashboardPage() {
       <PageHeader
         title={`Good morning, ${firstName}`}
         subtitle="Here's what's happening across your document operations."
+        badge={
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-[#16A34A]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
+            99.4% SLA Compliance
+          </span>
+        }
         actions={
           <>
             <DateRangePicker value={dateRange} onChange={setDateRange} />
+            <Link
+              href="/workflows/builder"
+              className="hidden sm:inline-flex h-9 items-center gap-2 rounded-control border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 text-sm font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+            >
+              <Workflow className="h-4 w-4" />
+              Workflow Builder
+            </Link>
             <button
               type="button"
               onClick={handleExportReport}

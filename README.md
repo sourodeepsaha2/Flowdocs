@@ -18,13 +18,13 @@ Designed with a refined blue-and-white enterprise aesthetic inspired by Linear, 
 
 | Route | Module | Highlights |
 | --- | --- | --- |
-| `/dashboard` | Executive Overview | Dynamic KPI cards, Recharts area/donut/bar charts, Recent Activity table with filters, Pending Approvals queue, CSV report export |
+| `/dashboard` | Executive Overview | Dynamic KPI cards, live SLA compliance indicator, Recharts area/donut/bar charts, Recent Activity table with filters, Pending Approvals queue, CSV report export |
 | `/documents` | Document Management | Multi-file upload modal with validation & simulated progress, search/status/type/date filters, sorting, table & grid toggle, pagination, bulk actions, PDF download |
-| `/documents/[id]` | Document Workspace | Interactive PDF preview (local uploaded files & multi-page simulated sheets), automated validation checks, approval history, Zod-validated comments, activity timeline |
-| `/approvals` | Approval Queue | Status tabs (`All`, `Pending`, `Approved`, `Rejected`), priority & SLA indicators, approve, request changes, mandatory rejection reason modal |
+| `/documents/[id]` | Document Workspace | Interactive PDF preview (local uploaded files & multi-page simulated sheets), automated validation checks, inline reviewer reassignment, approval history, Zod-validated comments, activity timeline |
+| `/approvals` | Approval Queue | Status tabs (`All`, `Pending`, `Approved`, `Rejected`), priority & SLA urgency indicators, multi-select batch approval, request changes, mandatory rejection reason modal |
 | `/workflows` | Workflow Directory | Pre-built enterprise pipelines with create, edit, duplicate, activate/deactivate, delete confirmation, and filters |
-| `/workflows/builder` | Visual Workflow Builder | `@xyflow/react` dot-grid canvas, 8 drag-and-drop custom node types, True/False conditional branches, right-side Node Inspector, Undo/Redo, MiniMap, Save, Publish, and live animated Test Workflow simulation |
-| `/audit-logs` | Audit Trail | Append-only chronological compliance ledger with event/user/date filters, document/workflow deep links, and CSV export |
+| `/workflows/builder` | Visual Workflow Builder | `@xyflow/react` dot-grid canvas, 8 drag-and-drop custom node types, True/False conditional branches, right-side Node Inspector, Undo/Redo, Auto-Layout organizer, JSON schema export, MiniMap, Save, Publish, and live animated Test Workflow simulation |
+| `/audit-logs` | Audit Trail | Append-only chronological compliance ledger with quick category pills, event/user/date filters, expandable raw JSON payload inspection, document/workflow deep links, and CSV export |
 | `/analytics` | Analytics Dashboard | Date-range reactive charts for processing volume, turnaround vs. SLA, department breakdown, rejection root causes, and workflow efficiency |
 | `/team` | Team & Roles | Member directory, Invite Member modal, role management, role capabilities matrix, and simulated client-side role switcher |
 | `/settings` | Preferences | Persisted workspace, profile, notification, and appearance preferences with demo data reset |
