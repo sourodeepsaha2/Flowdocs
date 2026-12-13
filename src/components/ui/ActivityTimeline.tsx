@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { FileText, Workflow } from "lucide-react";
+import { Code2, FileText, Workflow } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { formatDateTime, formatRelativeTime } from "@/lib/utils";
@@ -19,9 +19,13 @@ export function ActivityTimeline({
   compact = false,
   showMetadata = false,
 }: ActivityTimelineProps) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
   return (
     <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[15px] before:top-2 before:w-px before:bg-[#E2E8F0]">
-      {entries.map((entry) => (
+      {entries.map((entry) => {
+        const isExpanded = expandedId === entry.id;
+        return (
         <li key={entry.id} className="relative flex items-start gap-3.5 pl-0">
           <div className="relative z-10 mt-0.5 shrink-0">
             <UserAvatar name={entry.actorName} initials={entry.actorInitials} size="sm" />
@@ -48,7 +52,7 @@ export function ActivityTimeline({
 
             <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">{entry.description}</p>
 
-            {(entry.documentId || entry.workflowName || (showMetadata && entry.metadata)) && (
+            {(entry.documentId || entry.workflowName || showMetadata) && (
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 {entry.documentId && entry.documentName && (
                   <Link
@@ -80,15 +84,53 @@ export function ActivityTimeline({
                     </span>
                   ))}
                 {showMetadata && (
-                  <span className="ml-auto text-[11px] font-mono text-[#94A3B8]">
-                    {entry.id} · IP {entry.ipAddress}
-                  </span>
+                  <div className="ml-auto flex items-center gap-2.5">
+                    <span className="text-[11px] font-mono text-[#94A3B8]">
+                      {entry.id} · IP {entry.ipAddress}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(isExpanded ? null : entry.id)}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#475569] transition-colors hover:border-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+                    >
+                      <Code2 className="h-3 w-3" />
+                      {isExpanded ? "Hide JSON" : "JSON"}
+                    </button>
+                  </div>
                 )}
               </div>
             )}
+
+            {showMetadata && isExpanded && (
+              <pre className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0] bg-[#0F172A] p-3 font-mono text-[11px] leading-relaxed text-slate-200">
+                {JSON.stringify(
+                  {
+                    eventId: entry.id,
+                    eventType: entry.eventType,
+                    timestamp: entry.timestamp,
+                    actor: {
+                      id: entry.actorId,
+                      name: entry.actorName,
+                      role: entry.actorRole,
+                      ipAddress: entry.ipAddress,
+                    },
+                    resource: {
+                      documentId: entry.documentId ?? null,
+                      documentName: entry.documentName ?? null,
+                      workflowId: entry.workflowId ?? null,
+                      workflowName: entry.workflowName ?? null,
+                    },
+                    metadata: entry.metadata ?? {},
+                  },
+                  null,
+                  2
+                )}
+              </pre>
+            )}
           </div>
         </li>
-      ))}
+        );
+      })}
     </ol>
   );
 }

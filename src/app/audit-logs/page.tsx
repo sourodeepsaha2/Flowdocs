@@ -8,8 +8,17 @@ import { SearchInput } from "@/components/ui/SearchInput";
 import { FilterDropdown } from "@/components/ui/FilterDropdown";
 import { ActivityTimeline } from "@/components/ui/ActivityTimeline";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { exportToCsv, formatDateTime } from "@/lib/utils";
+import { cn, exportToCsv, formatDateTime } from "@/lib/utils";
 import type { AuditEventType } from "@/types";
+
+type AuditCategory = "all" | "approvals" | "documents" | "workflows" | "governance";
+
+const CATEGORY_EVENTS: Record<Exclude<AuditCategory, "all">, AuditEventType[]> = {
+  approvals: ["Approval Requested", "Reviewer Assigned", "Document Approved", "Document Rejected", "Changes Requested"],
+  documents: ["Document Uploaded", "Validation Completed", "Comment Added", "Document Deleted"],
+  workflows: ["Workflow Published", "Workflow Updated"],
+  governance: ["Member Invited", "Role Updated", "Settings Updated"],
+};
 
 const EVENT_TYPES: AuditEventType[] = [
   "Document Uploaded",
@@ -38,6 +47,7 @@ export default function AuditLogsPage() {
   const [actorFilter, setActorFilter] = useState("all");
   const [actionFilter, setActionFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState<AuditDateFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<AuditCategory>("all");
 
   const actors = useMemo(
     () => Array.from(new Set(auditLogs.map((l) => l.actorName))).sort(),
@@ -49,6 +59,9 @@ export default function AuditLogsPage() {
     const refNow = new Date("2026-12-12T23:59:59+05:30").getTime();
 
     return auditLogs.filter((entry) => {
+      if (categoryFilter !== "all" && !CATEGORY_EVENTS[categoryFilter].includes(entry.eventType)) {
+        return false;
+      }
       if (actorFilter !== "all" && entry.actorName !== actorFilter) return false;
       if (actionFilter !== "all" && entry.eventType !== actionFilter) return false;
 
@@ -71,7 +84,7 @@ export default function AuditLogsPage() {
         entry.id.toLowerCase().includes(q)
       );
     });
-  }, [auditLogs, search, actorFilter, actionFilter, dateFilter]);
+  }, [auditLogs, search, actorFilter, actionFilter, dateFilter, categoryFilter]);
 
   const handleExportCsv = () => {
     exportToCsv(
@@ -93,7 +106,11 @@ export default function AuditLogsPage() {
   };
 
   const hasFilters =
-    search !== "" || actorFilter !== "all" || actionFilter !== "all" || dateFilter !== "all";
+    search !== "" ||
+    actorFilter !== "all" ||
+    actionFilter !== "all" ||
+    dateFilter !== "all" ||
+    categoryFilter !== "all";
 
   return (
     <div className="space-y-6">
@@ -119,7 +136,34 @@ export default function AuditLogsPage() {
       />
 
       {/* Filters Toolbar */}
-      <div className="flex flex-wrap items-center gap-2.5 rounded-card border border-[#E2E8F0] bg-white p-4 shadow-card">
+      <div className="space-y-3 rounded-card border border-[#E2E8F0] bg-white p-4 shadow-card">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: "all", label: "All Events" },
+              { id: "approvals", label: "Approvals" },
+              { id: "documents", label: "Documents" },
+              { id: "workflows", label: "Workflows" },
+              { id: "governance", label: "Governance" },
+            ] as const
+          ).map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setCategoryFilter(cat.id)}
+              className={cn(
+                "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                categoryFilter === cat.id
+                  ? "bg-[#2563EB] text-white shadow-sm"
+                  : "bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0] hover:bg-slate-100 hover:text-[#0F172A]"
+              )}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -178,12 +222,14 @@ export default function AuditLogsPage() {
               setActorFilter("all");
               setActionFilter("all");
               setDateFilter("all");
+              setCategoryFilter("all");
             }}
             className="px-2 text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8]"
           >
             Reset filters
           </button>
         )}
+        </div>
       </div>
 
       {/* Timeline Content */}
